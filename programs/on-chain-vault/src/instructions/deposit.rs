@@ -19,11 +19,40 @@ use crate::events::DepositEvent;
 
 #[derive(Accounts)]
 pub struct Deposit<'info> {
-    // TODO: Add required accounts and constraints
-    pub placeholder: Signer<'info>,
+    #[account(mut)]
+    pub user: Signer<'info>,
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub system_program: Program<'info, System>,
 }
 
 pub fn _deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-    // TODO: Implement deposit functionality
-    todo!()
+    let user = &ctx.accounts.user;
+    let vault = &ctx.accounts.vault;
+
+    // Check if user has enough balance
+    if user.lamports() < amount {
+        return Err(VaultError::InsufficientBalance.into());
+    }
+    // Check if vault is locked
+    if vault.locked {
+        return Err(VaultError::VaultLocked.into());
+    }
+
+    // Create an instruction for transferring SOL from \user to vault
+    let transfer_instruction = transfer(&user.key(), &vault.key(), amount);
+    // Transfer from user to vault
+    invoke(
+        &transfer_instruction,
+        &[user.to_account_info(), vault.to_account_info()],
+    )?;
+
+    // Emit deposit event
+    emit!(DepositEvent {
+        amount: amount,
+        user: user.key(),
+        vault: vault.key(),
+    });
+
+    Ok(())
 }

@@ -17,11 +17,43 @@ use crate::events::WithdrawEvent;
 
 #[derive(Accounts)]
 pub struct Withdraw<'info> {
-    // TODO: Add required accounts and constraints
-    pub placeholder: Signer<'info>,
+    #[account(mut)]
+    pub vault_authority: Signer<'info>,
+    #[account(
+        mut,
+        seeds = [b"vault", vault_authority.key().as_ref()],
+        bump
+    )]
+    pub vault: Account<'info, Vault>,
+    pub system_program: Program<'info, System>,
 }
 
 pub fn _withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
-    // TODO: Implement withdraw functionality
-    todo!()
+    let vault = &ctx.accounts.vault;
+
+    // Check if vault is locked
+    if vault.locked {
+        return Err(VaultError::VaultLocked.into());
+    }
+    // Check if vault has enough balance
+    if vault.get_lamports() < amount {
+        return Err(VaultError::InsufficientBalance.into());
+    }
+
+    // Transfer lamports from vault to vault authority
+    if vault.sub_lamports(amount).is_err() {
+        return Err(VaultError::Overflow.into());
+    }
+    if ctx.accounts.vault_authority.add_lamports(amount).is_err() {
+        return Err(VaultError::Overflow.into());
+    }
+
+    // Emit withdraw event
+    emit!(WithdrawEvent {
+        amount: amount,
+        vault_authority: vault.vault_authority.key(),
+        vault: vault.key(),
+    });
+
+    Ok(())
 }
