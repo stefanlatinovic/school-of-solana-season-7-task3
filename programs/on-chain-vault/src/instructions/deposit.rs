@@ -31,13 +31,9 @@ pub fn _deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
     let vault = &ctx.accounts.vault;
 
     // Check if user has enough balance
-    if user.lamports() < amount {
-        return Err(VaultError::InsufficientBalance.into());
-    }
+    require!(user.lamports() >= amount, VaultError::InsufficientBalance);
     // Check if vault is locked
-    if vault.locked {
-        return Err(VaultError::VaultLocked.into());
-    }
+    require!(!vault.locked, VaultError::VaultLocked);
 
     // Create an instruction for transferring SOL from \user to vault
     let transfer_instruction = transfer(&user.key(), &vault.key(), amount);

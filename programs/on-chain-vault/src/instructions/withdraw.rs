@@ -32,21 +32,13 @@ pub fn _withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
     let vault = &ctx.accounts.vault;
 
     // Check if vault is locked
-    if vault.locked {
-        return Err(VaultError::VaultLocked.into());
-    }
+    require!(!vault.locked, VaultError::VaultLocked);
     // Check if vault has enough balance
-    if vault.get_lamports() < amount {
-        return Err(VaultError::InsufficientBalance.into());
-    }
+    require!(vault.get_lamports() >= amount, VaultError::InsufficientBalance);
 
     // Transfer lamports from vault to vault authority
-    if vault.sub_lamports(amount).is_err() {
-        return Err(VaultError::Overflow.into());
-    }
-    if ctx.accounts.vault_authority.add_lamports(amount).is_err() {
-        return Err(VaultError::Overflow.into());
-    }
+    require!(vault.sub_lamports(amount).is_ok(), VaultError::Overflow);
+    require!(ctx.accounts.vault_authority.add_lamports(amount).is_ok(), VaultError::Overflow);
 
     // Emit withdraw event
     emit!(WithdrawEvent {
